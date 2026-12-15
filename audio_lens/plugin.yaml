@@ -1,5 +1,6 @@
 name: audio_lens
 version: "0.5.2"
+license: MIT
 description: >-
   Listen to approved local excerpts on stock Hermes 1.0.4. Native history
   can retain, resend, retire or pass audio to fallback routes. File grants

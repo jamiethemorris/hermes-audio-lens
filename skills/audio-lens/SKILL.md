@@ -2,7 +2,7 @@
 name: audio-lens
 description: Use when listening to recordings or comparing audio.
 version: 0.5.2
-license: LicenseRef-All-Rights-Reserved
+license: MIT
 platforms: [macos]
 metadata:
   hermes:
