@@ -29,7 +29,7 @@ class _Memory:
 def memory(live):
     # The live conversation outlasts agent replacement, viewer reconnects and
     # plugin rediscovery. Retirement or a new mount starts with no permission.
-    state = vars(live).setdefault("_mix_listener_native_v1", _Memory(live))
+    state = vars(live).setdefault("_audio_lens_native_v1", _Memory(live))
     if state.owner() is not live:
         raise Refused("Cannot share listening permissions with another conversation.")
     return state

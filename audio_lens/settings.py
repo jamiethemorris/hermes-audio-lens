@@ -20,10 +20,10 @@ def policy():
     from hermes_cli.config import load_config_readonly
 
     section = load_config_readonly()
-    for key in ("plugins", "entries", "mix_listener", "settings"):
+    for key in ("plugins", "entries", "audio_lens", "settings"):
         section = section.get(key, {})
         if not isinstance(section, Mapping):
-            raise ValueError("Check the Mix Listener settings section.")
+            raise ValueError("Check the Audio Lens settings section.")
 
     result = {}
     for key, default in _DEFAULTS.items():

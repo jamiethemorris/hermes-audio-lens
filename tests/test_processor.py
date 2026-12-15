@@ -7,7 +7,7 @@ import wave
 
 from types import SimpleNamespace
 
-from mix_listener import register
+from audio_lens import register
 
 
 def stereo(samples):

@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from mix_listener.frequency import transform
+from audio_lens.frequency import transform
 
 
 def tone(hz, frames, phase=0):

@@ -47,7 +47,7 @@ def main(core):
         if event == 'subprocess.Popen' and str(args[0]).endswith('ffmpeg'):
             reads.append("render")
             if state.case == "revoke_during_render":
-                revoke = registry.get_entry("mix_forget")
+                revoke = registry.get_entry("audio_lens_forget")
                 assert revoke
                 state.revocation = revoke.handler({}, session_id="offline")
             if state.case == "interrupt_render":
@@ -79,13 +79,13 @@ def main(core):
     repo = Path(__file__).resolve().parents[1]
     os.chdir(root)
     profile = root / "profile"
-    plugin = profile / "plugins" / "mix_listener"
-    shutil.copytree(repo / "mix_listener", plugin, ignore=shutil.ignore_patterns("__pycache__"))
+    plugin = profile / "plugins" / "audio_lens"
+    shutil.copytree(repo / "audio_lens", plugin, ignore=shutil.ignore_patterns("__pycache__"))
 
     def configure(**overrides):
         settings = {"process_native_audio": True, **overrides}
         (profile / "config.yaml").write_text(json.dumps({
-            "plugins": {"enabled": ["mix_listener"], "entries": {"mix_listener": {"settings": settings}}},
+            "plugins": {"enabled": ["audio_lens"], "entries": {"audio_lens": {"settings": settings}}},
             "agent": {"audio_input_mode": "native", "video_input_mode": "native"},
         }))
 
@@ -121,20 +121,20 @@ def main(core):
 
     assert Path(run_agent.__file__).resolve() == upstream / "run_agent.py"
     discover_plugins()
-    entry = registry.get_entry("mix_listen")
+    entry = registry.get_entry("audio_lens_listen")
     assert entry and inspect.getsourcefile(entry.handler) == str(plugin / "native104.py")
     assert entry.check_fn and entry.check_fn()
-    assert registry.get_entry("mix_forget")
+    assert registry.get_entry("audio_lens_forget")
     from tools.toolsets import _get_platform_tools
     from hermes_cli.config import load_config_readonly
     from gateway.session_policy import build_policy, policy_scope, local_desktop_turn, LOCAL_DESKTOP_CHAT
     cfg = load_config_readonly()
-    assert "mix_listener" in _get_platform_tools(cfg, "cli")
+    assert "audio_lens" in _get_platform_tools(cfg, "cli")
     policy = build_policy({"source": "gui", "cwd": str(root)}, cfg, private_secrets={})
-    assert policy.platform == "desktop" and "mix_listener" in policy.toolsets
+    assert policy.platform == "desktop" and "audio_lens" in policy.toolsets
     dashboard_policy = policy
     policy = replace(policy, config_json=json.dumps({**json.loads(policy.config_json), LOCAL_DESKTOP_CHAT: True}))
-    print("Discovered mix_listen and mix_forget under stock GUI defaults (CLI preset)")
+    print("Discovered audio_lens_listen and audio_lens_forget under stock GUI defaults (CLI preset)")
 
     # Enter the stock executor without initializing provider clients. Mirror the
     # caller binding that turn_facade normally establishes around the whole loop.
@@ -370,8 +370,8 @@ def main(core):
     runner._runner = SimpleNamespace(_adapter_for_source=lambda src: adapter)
     agent.clarify_callback = runner._clarify_callback_sync
 
-    def execute(cid, tool="mix_listen", **args):
-        if tool == "mix_listen":
+    def execute(cid, tool="audio_lens_listen", **args):
+        if tool == "audio_lens_listen":
             args.setdefault("sources", [str(source)])
         calls = [{"name": tool, "arguments": args}]
         fn = {"name": "tool_call", "arguments": json.dumps({"calls": calls})}
@@ -506,7 +506,7 @@ def main(core):
     state.turn = "turn5"
     heard("next", start=15, duration=0.25)
     discover_plugins(force=True)
-    assert registry.get_entry("mix_listen") is not entry
+    assert registry.get_entry("audio_lens_listen") is not entry
     heard("rediscovered", start=15.5, duration=0.25)
     assert "budget" in refused("still_spent", start=15.25, duration=0.25)
     print("Verified reuse across turns and rediscovery; both timelines and calls charged")
@@ -594,7 +594,7 @@ def main(core):
     assert mac.actor.subject == actor.subject == owner
     state.turn, state.payload, state.responder = "two_viewers", conduit_input, mac
     heard("two_viewers", duration=0.1)
-    assert "revoked" in execute("forget_from_mac", tool="mix_forget")[-1]["content"]
+    assert "revoked" in execute("forget_from_mac", tool="audio_lens_forget")[-1]["content"]
     leave(desktop)
     adapter.policies["offline"] = dashboard_policy
     state.turn = "invalid_card_route"
@@ -616,7 +616,7 @@ def main(core):
     actor, peer = desktop.actor, desktop.transport
     state.turn, state.payload, state.responder = "desktop_again", desktop_input, desktop
     heard("desktop_reuse", duration=0.1)
-    assert "revoked" in execute("forget_from_desktop", tool="mix_forget")[-1]["content"]
+    assert "revoked" in execute("forget_from_desktop", tool="audio_lens_forget")[-1]["content"]
     state.turn, state.payload, state.responder = "phone_stale", conduit_input, phone
     state.case = "stale"
     refused("phone_stale", prompted=True, duration=0.1)
@@ -673,7 +673,7 @@ def main(core):
     state.chain = ("another_chat", "compressed")
     refused("wrong_owner", duration=0.13)
     state.chain = ("offline", "compressed")
-    assert "revoked" in execute("forget_rotated", tool="mix_forget")[-1]["content"] and not reads
+    assert "revoked" in execute("forget_rotated", tool="audio_lens_forget")[-1]["content"] and not reads
     heard("renew_rotated", prompted=True, duration=0.14)
     state.turn = "original_fixture"
     state.chain = ("offline",)
@@ -704,7 +704,7 @@ def main(core):
     state.case = "absent_claim"
     refused("absent_claim", duration=0.13)
     state.case = "pending"
-    assert "revoked" in execute("forget_before_queue", tool="mix_forget")[-1]["content"]
+    assert "revoked" in execute("forget_before_queue", tool="audio_lens_forget")[-1]["content"]
     state.pending = [queued_from_other_viewer("already_queued")]
     state.case, state.turn = "pending", "before_queue"
     heard("before_queue", prompted=True, duration=0.1)
@@ -741,7 +741,7 @@ def main(core):
     configure(reset_generation=2)
     state.case = "conversation"
     heard("renew_after_forced", prompted=True, start=16)
-    assert "revoked" in execute("forget", tool="mix_forget")[-1]["content"] and not reads
+    assert "revoked" in execute("forget", tool="audio_lens_forget")[-1]["content"] and not reads
     print("Verified same-size replacement with mtime restored, denial, once, reset, confirm_local and forget")
 
     for case in ("skip", "cancelled", "timed_out", "no_answer", "blank", "wrong_stream", "switch_session",

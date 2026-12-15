@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
-from mix_listener import library
+from audio_lens import library
 
 
 MIB = 1024**2

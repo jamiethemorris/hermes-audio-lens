@@ -10,9 +10,9 @@ import unittest
 import wave
 from unittest.mock import patch
 
-from mix_listener.processor import RATE
-from mix_listener.settings import _DEFAULTS
-from mix_listener.windows import prepare
+from audio_lens.processor import RATE
+from audio_lens.settings import _DEFAULTS
+from audio_lens.windows import prepare
 
 
 class WindowTests(unittest.TestCase):

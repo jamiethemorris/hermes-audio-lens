@@ -1,4 +1,4 @@
-name: mix_listener
+name: audio_lens
 version: "0.5.2"
 description: >-
   Listen to approved local excerpts on stock Hermes 1.0.4. Native history

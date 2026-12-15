@@ -9,8 +9,8 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 
-from mix_listener import native104 as native, register
-from mix_listener.settings import _DEFAULTS
+from audio_lens import native104 as native, register
+from audio_lens.settings import _DEFAULTS
 
 
 class NativeTests(unittest.TestCase):
@@ -23,13 +23,13 @@ class NativeTests(unittest.TestCase):
         register(SimpleNamespace(register_tool=add))
 
     def test_stock_schema_and_default_denial_without_gateway(self):
-        self.assertEqual(set(self.tools), {"mix_listen", "mix_forget"})
+        self.assertEqual(set(self.tools), {"audio_lens_listen", "audio_lens_forget"})
         for name, tool in self.tools.items():
             schema = tool["schema"]["parameters"]
             self.assertIs(schema["additionalProperties"], False)
             self.assertIn("cli", tool["default_platforms"])  # GUI policy starts here
             self.assertIn("error", tool["handler"]({}))
-            if name == "mix_forget":
+            if name == "audio_lens_forget":
                 self.assertFalse(schema["properties"])
                 continue
             self.assertIn("Conduit", tool["schema"]["description"])
@@ -43,7 +43,7 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(bridge["version"], 1)
 
     def test_no_cross_conversation_memory_even_on_shallow_copy(self):
-        from mix_listener.consent import Refused, memory
+        from audio_lens.consent import Refused, memory
 
         class LiveSession:
             pass
@@ -135,7 +135,7 @@ class SourceTests(unittest.TestCase):
 
     def test_verified_input_retains_frame_labels_modes_and_shared_gain(self):
         import numpy as np
-        from mix_listener.windows import prepare
+        from audio_lens.windows import prepare
 
         phase = np.arange(48000 * 2) * (2 * np.pi * 16000 / 48000)
         signal = np.sign(np.cos(phase)) * 32760

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from mix_listener import register
+from audio_lens import register
 
 
 DEFAULTS = dict(
@@ -28,7 +28,7 @@ class SettingsTests(unittest.TestCase):
             import yaml
         except ImportError:
             self.skipTest("Manifest check needs PyYAML")
-        manifest = Path(__file__).resolve().parents[1] / "mix_listener" / "plugin.yaml"
+        manifest = Path(__file__).resolve().parents[1] / "audio_lens" / "plugin.yaml"
         fields = yaml.safe_load(manifest.read_text(encoding="utf-8"))["config_schema"]
         self.assertEqual(fields.keys(), DEFAULTS.keys())
         for key, default in DEFAULTS.items():
@@ -49,7 +49,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(first, DEFAULTS)
             saved = dict(process_native_audio=True, request_seconds=153, trusted_folders=["/"],
                          route="other", rate=44100, gain=2)
-            config["plugins"] = {"entries": {"mix_listener": {"settings": saved}}}
+            config["plugins"] = {"entries": {"audio_lens": {"settings": saved}}}
             changed = self.render.policy()
             self.assertEqual(changed, dict(DEFAULTS, process_native_audio=True, request_seconds=153))
             changed["request_seconds"] = 12
@@ -60,7 +60,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(saved["request_seconds"], 153)
 
     def read(self, settings):
-        config = {"plugins": {"entries": {"mix_listener": {"settings": settings}}}}
+        config = {"plugins": {"entries": {"audio_lens": {"settings": settings}}}}
         loader = SimpleNamespace(load_config_readonly=lambda: config)
         with patch.dict("sys.modules", {"hermes_cli.config": loader}):
             return self.render.policy()

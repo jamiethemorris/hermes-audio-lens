@@ -1,4 +1,4 @@
-"""Hermes Mix Listener. No startup file access, transport or global hooks."""
+"""Hermes Audio Lens. No startup file access, transport or global hooks."""
 
 
 def register(ctx):
@@ -6,7 +6,7 @@ def register(ctx):
         if callable(getattr(ctx, "register_tool", None)):
             from .native104 import register_native
             return register_native(ctx)
-        raise RuntimeError("Mix Listener requires the audio processor bridge v1 or a tool registry.")
+        raise RuntimeError("Audio Lens requires the audio processor bridge v1 or a tool registry.")
     from .processor import RATE, VIEWS, HELP, render
     from .settings import policy
     from . import library
