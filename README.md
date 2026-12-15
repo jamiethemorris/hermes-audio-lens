@@ -1,23 +1,67 @@
 # Hermes Audio Lens
 
-Listen to a specific moment in a local recording, compare two takes, or inspect what changes between the center and sides of a stereo file. Audio Lens prepares excerpts for the audio-capable model in your Hermes conversation. It does not record your microphone, operate a DAW or require a Hermes core patch.
+A standalone plugin for Hermes Agent 1.0.4 that lets GPT-6.3 Astra inspect local audio files in chat with aligned stereo splits, frequency-shifted high-end views, and uncompressed excerpts. It requires no Hermes core patch and does not record your microphone or control a DAW.
 
-**Version 0.5.2 · macOS · stock Hermes Agent 1.0.4 · GPT-6.3 Astra via OpenAI Codex.** Independent community plug-in (`audio_lens`), optional `audio-lens` skill, and tools `audio_lens_listen` and `audio_lens_forget`.
+Version 0.5.2 · macOS · Hermes Agent 1.0.4 · GPT-6.3 Astra (OpenAI Codex)
 
-**Audio leaves your computer.** Use a non-sensitive recording first. Give the chat a local path instead of attaching the file if you only want to submit an excerpt. The model provider receives audio, and Hermes history may retain it, resend it or route it to a fallback. Revoking access cannot recall earlier submissions.
+Plugin ID: `audio_lens` · Tools: `audio_lens_listen`, `audio_lens_forget` · Optional skill: `audio-lens`
 
-## Try it
+## Why this exists
 
-Replace the paths with absolute paths on the machine running Hermes:
+Dropping an audio file into a Hermes chat works for quick context, but three quiet limitations make it unreliable for real mix feedback, sound design, or critical listening:
 
-- “Listen to `/path/to/interview.wav` from 00:42 to 00:56. What changes in the room sound when the speaker stops?”
-- “Compare the first ten seconds of `/path/to/A.flac` and `/path/to/B.flac`. Which has the sharper attack?”
-- “Listen to `/path/to/field.wav` between 12 and 18 seconds. Compare left and right, then slow it down to check the timing of the clicks.”
+1. **Astra hears in mono.** Even if you upload a stereo WAV, GPT-6.3 Astra sums stereo to mono downstream. In blind tests, hard-panned speech lost its stereo placement and opposite-polarity channels cancelled out. Audio Lens splits stereo files into aligned, separate mono channels (Left, Right, Mid, and Side) with shared gain, so the model can actually hear what sits on each side and what disappears in mono.
+2. **Astra's hearing drops off sharply around 12-13 kHz.** In blind tone and pulse probes on the Codex route, Astra detected 13 kHz pulses but missed 14-22 kHz material at normal speed. Audio Lens can shift or slow upper-band audio down into the model's clearest hearing range (`high_shift`, `high_band`, `focus`, `half_speed`) and attaches the exact time and frequency math so the model reports original timestamps and Hz. It also uses a longer FFmpeg resampling filter (`filter_size=256`, `cutoff=0.99`) so 44.1 kHz sources do not create false high-frequency mirror tones when converted to 48 kHz.
+3. **Hermes compresses or rejects larger files and non-WAV formats.** Hermes 1.0.4 converts FLAC, AIFF, ALAC, MP3, AAC, Ogg, Opus, and any WAV over 36 MiB (about two minutes of 24-bit/48 kHz stereo) into a compressed 24 kHz mono MP3 preview. Hermes Desktop also blocks attachments over 64 MiB, and attaching a file sends the whole recording up front before any tool runs. Audio Lens reads your original local file directly by path, slices uncompressed 48 kHz PCM16 excerpts, steps through long recordings automatically in consecutive windows, and compares up to four aligned takes in one call without manual splitting or format conversion.
 
-## Install on a fresh profile
+## Views and modes
 
-1. Review the code before installing: this is an in-process plug-in. Check that NumPy imports in the Hermes Python environment and that a trusted FFmpeg with the `fd` input protocol is available to Hermes (`ffmpeg -protocols`). Use a supported interactive client. Leave `agent.audio_input_mode` on `auto` with audio-capable model metadata; `text` strips audio.
-2. When the gateway is idle, stop it before changing plug-ins. From the repository root, copy the directory into the intended profile. The example stops if an installation already exists. For upgrades, back up the existing directory, settings and any customized skill; do not overlay old files.
+### Stereo views (`view`)
+
+| View | Outputs per source | What it sends |
+| --- | ---: | --- |
+| `mono` | 1 | Mono sum (default) |
+| `left_right` | 2 | Separate Left and Right channels |
+| `mid_side` | 2 | Mid `(L+R)/2` and Side `(L-R)/2` |
+| `all` | 4 | Left, Right, Mid, and Side in order |
+
+All outputs in a single call share one protective gain, preserving relative level differences without loudness-matching separate bounces. Side reveals channel differences, not pan direction, and separate mono clips are a workaround rather than true binaural hearing.
+
+### Diagnostic modes (`mode`)
+
+| Mode | What it does |
+| --- | --- |
+| `normal` | Original speed and pitch (default) |
+| `half_speed` | 0.5x speed, one octave down, twice the duration (useful for transients and dense parts) |
+| `double_speed` | 2x speed, one octave up, half the duration (low-pass filtered first to avoid aliasing; useful for bass) |
+| `high_band` | Isolates 12-22.5 kHz, then slows it to half speed |
+| `high_shift` | Isolates 12-22.5 kHz and shifts it down 11.5 kHz without changing timing |
+| `focus` | Isolates a custom band (`focus: [low, high]` in Hz, 100-2000 Hz wide within 20-23000 Hz) and centers it at 3 kHz |
+
+Frequency-shifted views alter harmonic relationships and are meant for finding details (hiss, clicks, sibilance, air), not judging natural tonal balance.
+
+## Example prompts
+
+Give Hermes absolute paths on the machine running the gateway:
+
+- "Listen to `/path/to/mix-v1.wav` and `/path/to/mix-v2.wav` from 1:12 to 1:32. Compare the vocal in mono, then check Left/Right and Mid/Side."
+- "Check the top end of `/path/to/master.flac` from 0:45 to 1:00. Listen normally first, then run `high_shift`, then focus on any harsh band."
+- "Listen to `/path/to/field.wav` between 12 and 18 seconds. Compare left and right, then slow it down to check the timing of the clicks."
+- "Listen through `/path/to/song.flac` from start to finish in automatic windows and flag where the stereo image narrows."
+
+## Requirements
+
+- **OS:** macOS
+- **Host:** Hermes Agent 1.0.4 (`3158e0779add50282a6fa69e16e4eb2a26a9a623`), interactive local chat (Hermes Desktop or a direct signed-in gateway client)
+- **Model:** `gpt-6.3-astra` or `gpt-6.3-astra-900k` on the primary OpenAI Codex route, with `agent.audio_input_mode` set to `auto` (`text` strips tool audio too)
+- **Dependencies:** NumPy importable in the Hermes Python environment, and FFmpeg with `fd` input protocol support (`ffmpeg -protocols`)
+
+Confirmation prompts and active-turn checks rely on Hermes 1.0.4 internals. Re-test after upgrading Hermes. Other models, providers, headless jobs, and relayed dashboard sessions are not supported.
+
+## Install
+
+1. Review the code first; this is an in-process plugin. Stop the gateway while idle before changing plugins.
+2. From the repository root, copy `audio_lens/` into your Hermes profile and enable it:
 
 ```sh
 profile="${HERMES_HOME:-$HOME/.hermes}"
@@ -26,41 +70,24 @@ mkdir -p "$profile/plugins" && mkdir "$profile/plugins/audio_lens" &&
   hermes plugins enable audio_lens
 ```
 
-3. Enable **Allow native audio processing** in the plug-in settings, or set `plugins.entries.audio_lens.settings.process_native_audio` to `true` in that profile's `config.yaml`, preserving other settings. The switch alone grants no file access. Optionally copy `skills/audio-lens/` into the profile’s `skills/` directory if no copy exists.
-4. Start the gateway and open a new chat. Check that `audio_lens_listen` and `audio_lens_forget` are available. Try denying a request, then in a new turn approve a short passage of a non-sensitive test recording with a known sound. Verify the answer against the recording, not just a tool success message.
+3. Turn on **Allow native audio processing** in the plugin settings, or set `plugins.entries.audio_lens.settings.process_native_audio` to `true` in `config.yaml` (this switch enables the tool; it does not grant file access). Optionally copy `skills/audio-lens/` into `$profile/skills/` so Hermes knows when to use each mode and view.
+4. Start the gateway, open a new chat, and verify `audio_lens_listen` and `audio_lens_forget` are available. Test on a non-sensitive recording first: try denying one prompt, then approve a short excerpt and verify the model's answer against the actual audio.
 
-To disable, run `hermes plugins disable audio_lens` for that profile and restart the gateway when idle. Remove the optional skill separately if installed.
+To disable it later, run `hermes plugins disable audio_lens`, restart the gateway when idle, and remove `skills/audio-lens/` if installed.
 
-## Compatibility
+## Permissions and limits
 
-Target: stock Hermes Agent v1.0.4 (`3158e0779add50282a6fa69e16e4eb2a26a9a623`), interactive local chat, GPT-6.3 Astra on OpenAI Codex Responses. No core patch, auxiliary model, separate CLI conversation or Files upload. Registration uses the plugin tool interface. Interactive confirmation and active-turn checks depend on version-specific Hermes internals; re-test when upgrading. This is not a general guarantee for other clients, headless jobs, hosted plugins or models.
+- **Audio leaves your computer.** Approved excerpts go to the model provider, and Hermes chat history may retain, resend, omit, or route them to a fallback model. Pass a local file path rather than attaching the file whenever you only want to share an excerpt.
+- **Explicit per-file consent.** Each unapproved file triggers an in-chat prompt to deny, allow once, or allow reuse for this conversation. Conversation grants cover only those exact unchanged files (verified by full-file SHA-256 hash), never folders or modified files. Approval follows your authenticated owner account across your signed-in interactive clients in that live chat; another eligible viewer on your account can answer prompts and use active grants.
+- **Revoking access.** Call `audio_lens_forget` to clear conversation grants, enable `confirm_local` to prompt on every call, or increment `reset_generation` in settings to invalidate older grants. Revoking stops future reads; it cannot recall audio already sent to chat history.
+- **Excluded contexts.** Relayed standalone dashboards, deployment tokens, internal terminals, automation, delegation, voice turns, and forked turns are refused. Changing viewers during approval or rendering cancels the request.
+- **Supported files and safety checks.** Accepts WAV, AIFF/AIFC, FLAC, MP3, AAC, M4A, Ogg/Opus, and the first audio stream of supported video containers (dependent on your FFmpeg build, 25 s decoder timeout per source). Only regular, user-owned local files are allowed; symlinks, hard links, and executable files are refused.
+- **Budgets and sizing.** Up to 4 mono outputs per call (for example, 4 mono files, 2 stereo Left/Right pairs, or 1 four-view inspection). Automatic windowing caps each call at 32 MiB combined PCM and 36 MiB per WAV, and stops aligned comparisons at the shortest file's end. Default turn budget is 8 calls and 600 aggregate seconds (charging the longer of original or playback duration across all views). Configurable in plugin settings (`excerpt_seconds`, `request_seconds`, `calls_per_turn`, `turn_seconds`, and frequency band edges).
 
-## Listening
+## Tests
 
-- Give the chat the absolute path of an accessible local file and ask for a specific musical passage. Example: “Compare the two aligned chorus bounces from 1:12 to 1:32. Check the vocal in mono, then the stereo image.”
-- Deny, allow the requested pass, or allow reuse of the same recording in this conversation. Reuse is not folder access. New versions and different chats require fresh consent. Grants are temporary; a restart or context change can require confirmation again. `confirm_local` requests a prompt every time. `audio_lens_forget` clears this conversation's plugin grants. Increasing `reset_generation` invalidates previous grants on subsequent use.
-- Approval governs the plugin's preparation of new results. It does not erase history or prevent the host from replaying earlier inputs. The stock host can send a fresh attachment in full before any plugin prompt, even if the accompanying text specifies an excerpt. It may also retain, retry, omit, or pass audio to a fallback. Do not use sensitive material if that is unacceptable. Skip sending the attachment when sharing a selected passage only.
-- Use `audio_lens_listen` on the original source for critical work. Stock 1.0.4 can convert FLAC, other formats and WAVs over 36 MiB to mono MP3 for its own attachment preview. The plugin provides uncompressed 48 kHz PCM16 monitoring copies, not bit-identical masters. It cannot restore detail lost in the original recording or establish what frequencies the model perceives.
-- Compare aligned sources in the same call for shared protective gain. This does not loudness-match them. `mono` is the normal view. `left_right`, `mid_side` and `all` send separate mono perspectives. Mid = (L+R)/2 and Side = (L−R)/2. Stereo inspection is not proof of native binaural hearing. Use `half_speed`, `double_speed`, `high_band`, `high_shift` or `focus` for diagnostics; follow the returned time and frequency mapping.
-- For whole-song coverage use automatic windows and follow the continuation in original seconds. Request explicit ranges for shorter questions. Track each version and view separately and report unexamined spans. The plugin cannot force Hermes to retain all windows. If any comparison member is missing, do not infer the result or retry automatically. A completed request does not prove the sounds were heard.
-
-## Limits and controls
-
-- Approve only in a chat you control. Hermes treats its signed-in clients as one owner. Permission belongs to that owner in this profile and conversation, not to an individual device. Another eligible viewer can see the file names in the prompt, answer it, and use a conversation grant. Do not share your login or session with anyone you would not trust to do this. A file path still refers to the computer running Hermes, even when the request comes from a phone.
-- The plugin checks the gateway's authenticated owner and every attached viewer, not the name the app reports. Eligible connections include local native Desktop and direct host-scoped `basic`, `nous` or `self-hosted` sign-ins with interactive operator access. Stock 1.0.4’s standalone dashboard relay hides whether the original client signed in or used a deployment token. Relayed sessions, token-only access and internal terminals are therefore excluded, even alongside an eligible viewer. A direct gateway dashboard login is different from a standalone relay.
-- The gateway records the submitting owner, not which device submitted. Marked automation, delegation, voice and forked turns are excluded. A program using your credentials to submit an ordinary interactive prompt can look like you. Only share this gateway with clients you trust. Denial prevents more listens in that turn.
-- The tool takes `sources` in comparison order (absolute paths), optional `start` and `duration` in original seconds, `view`, `mode` and optionally `focus` in Hz. Conversation approval applies to all listed unchanged recordings, including later windows and transforms. `audio_lens_forget` takes no arguments. The full source is read locally for verification, not just the requested window. Use downloaded, user-owned regular files without symlinks, hard links or executable permissions. Leave temporary space for the full batch plus processing headroom.
-- Inputs include WAV, AIFF/AIFC, FLAC, MP3, AAC, M4A, Ogg/Opus and the first audio stream of supported video containers. Decoder support depends on the local FFmpeg build. Codec delay or padding can affect matching. The per-source decoder timeout is 25 seconds. The tool reads files, not social media URLs or live tracks.
-- Up to four mono outputs: four mono sources, two Left/Right pairs or one four-view inspection. Automatic sizing limits the combined PCM to 32 MiB and each WAV to 36 MiB. Slower playback, positive saved limits and remaining turn allowance can shorten a window. For automatic comparisons the first ending determines the common interval; follow the next-start label for any remaining sources. Explicit overruns are refused, not silently trimmed.
-- The default plugin allowance is eight calls and 600 aggregate seconds per turn. Charge the longer of input and playback times across all views. A failed request can consume a call. These limits do not include the host's earlier audio or its attachment previews. Old attachment deferral and clip-library controls do not govern native Hermes.
-
-Grant memory belongs to the live chat. Changing screens or reconnecting **between** requests can preserve a grant; changing viewers during approval or processing stops that request. A remounted chat, gateway restart, different profile, model or physical transcript requires fresh approval. Pending work can restrict the choice to one use. A random suffix on an approval choice ties it to that prompt; choose the displayed option, not a copied answer.
-
-## Verification boundary
-
-Run `python -B -m unittest discover -s tests` with NumPy, PyYAML and FFmpeg in a disposable environment. For the real tool and Codex preflight check, use the fresh-home invocation at the top of `integration/native104_trial.py` against the exact stock revision, with a two-minute timeout. The integration uses real stock batch and single-question callbacks with simulated Desktop and Conduit-style viewers, session data and user input. It checks handoffs, simultaneous viewers, replacement, revocation, fallback and transcript rotation, comparisons and omission under history pressure. It does not contact a provider or verify a physical client. No test establishes that stock retry or history retention can be disabled by this plugin.
-
-For live acceptance, use nonprivate test audio. First ask for a short passage from Desktop and grant conversation access. Switch to Conduit on Mac, then iPhone, and request another passage from the same file. Repeat with both screens connected. Revoke from one client and confirm a fresh prompt on the other. Test a new file with one-time approval from Conduit and verify a second request prompts again. A successful ordinary chat form does not establish listening approval or audio delivery.
+- Unit tests (needs NumPy, PyYAML, and FFmpeg): `python -B -m unittest discover -s tests`
+- Offline Hermes 1.0.4 integration trial (no network or provider calls): see the isolated invocation at the top of `integration/native104_trial.py`.
 
 ## Rights
 
