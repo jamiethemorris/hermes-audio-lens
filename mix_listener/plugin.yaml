@@ -1,0 +1,102 @@
+name: mix_listener
+version: "0.5.2"
+description: >-
+  Listen to approved local excerpts on stock Hermes 1.0.4. Native history
+  can retain, resend, retire or pass audio to fallback routes. File grants
+  apply to this tool, not Hermes attachments or past messages.
+config_schema:
+  process_native_audio:
+    type: bool
+    default: false
+    label: Allow native audio processing
+    description: Enable deliberate listening. Does not grant access or control stock Hermes attachments.
+  attachment_mib:
+    type: int
+    default: 256
+    label: Legacy attachment limit (MiB)
+    description: Preserved for older profiles. Stock Hermes manages uploads separately.
+  defer_large:
+    type: bool
+    default: true
+    label: Legacy attachment deferral
+    description: Stock Hermes prepares attachments before the tool runs. Use local paths for excerpts.
+  views:
+    type: int
+    default: 4
+    label: Mono outputs per request
+    description: 1–4 across all sources. Left and Right count as two outputs.
+  excerpt_seconds:
+    type: int
+    default: 0
+    label: Excerpt limit (seconds)
+    description: 0 for automatic sizing or 1–700 per source. Other limits can shorten the maximum window.
+  request_seconds:
+    type: int
+    default: 0
+    label: Request limit (seconds)
+    description: 0 for automatic sizing or 1–700 across outputs. Both original and transformed durations must fit.
+  calls_per_turn:
+    type: int
+    default: 8
+    label: Listening calls per turn
+    description: 1–16 deliberate listening calls. Native history is managed separately.
+  turn_seconds:
+    type: int
+    default: 600
+    label: Turn limit (seconds)
+    description: 1–1800 seconds of audio, not elapsed chat time.
+  warn_budget:
+    type: bool
+    default: true
+    label: Warn about the listening budget
+    description: Turning warnings off does not remove limits.
+  cache_mib:
+    type: int
+    default: 10240
+    label: Legacy clip library limit (MiB)
+    description: Preserved for the old clip library; does not limit native chat history.
+  cache_hours:
+    type: int
+    default: 24
+    label: Legacy clip lifetime (hours)
+    description: Does not expire audio already in native history.
+  auto_cleanup:
+    type: bool
+    default: true
+    label: Legacy clip cleanup
+    description: Stock Hermes controls retirement of audio in its history.
+  reset_generation:
+    type: int
+    default: 1
+    label: Reset conversation permissions
+    description: Increase and save to invalidate grants on next use. Does not retract previously shared audio.
+  confirm_local:
+    type: bool
+    default: false
+    label: Confirm every local listen
+    description: Require fresh approval on every plugin listen. Does not control native attachments.
+  high_low_hz:
+    type: int
+    default: 12000
+    label: High band lower edge (Hz)
+    description: 1000–22500. Keep at least 500 Hz below the upper edge and 100 Hz above the shift.
+  high_high_hz:
+    type: int
+    default: 22500
+    label: High band upper edge (Hz)
+    description: 1500–23000. Applies to high_band and high_shift.
+  shift_hz:
+    type: int
+    default: 11500
+    label: Downward shift (Hz)
+    description: 1–22400. Keep at least 100 Hz below the lower edge so the band stays above zero.
+  focus_center_hz:
+    type: int
+    default: 3000
+    label: Focus playback center (Hz)
+    description: 150–12000. Set at least 100 Hz above half the maximum focus width.
+  focus_width_hz:
+    type: int
+    default: 2000
+    label: Maximum focus width (Hz)
+    description: 100–2000. Narrows the allowed range for the requested focus band.
