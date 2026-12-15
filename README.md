@@ -1,16 +1,12 @@
 # Hermes Audio Lens
 
-A standalone plugin for Hermes Agent 1.0.4 that lets GPT-6.3 Astra inspect local audio files in chat with aligned stereo splits, frequency-shifted high-end views, and uncompressed excerpts. It requires no Hermes core patch and does not record your microphone or control a DAW.
-
-Version 0.5.2 · macOS · Hermes Agent 1.0.4 · GPT-6.3 Astra (OpenAI Codex)
-
-Plugin ID: `audio_lens` · Tools: `audio_lens_listen`, `audio_lens_forget` · Optional skill: `audio-lens`
+A standalone plugin for Hermes Agent that lets GPT-6.3 Astra inspect local audio files in chat with aligned stereo splits, frequency-shifted high-end views, and uncompressed excerpts. Version 0.5.2 is currently restricted to 6.3 Astra and will not work with other audio-aware models like Gemini.
 
 ## Why this exists
 
-Dropping an audio file into a Hermes chat works for quick context, but three quiet limitations make it unreliable for real mix feedback, sound design, or critical listening:
+Dropping an audio file into a Hermes chat works for quick context, but three quiet limitations make it unreliable for critical listening:
 
-1. **Astra hears in mono.** Even if you upload a stereo WAV, GPT-6.3 Astra sums stereo to mono downstream. In blind tests, hard-panned speech lost its stereo placement and opposite-polarity channels cancelled out. Audio Lens splits stereo files into aligned, separate mono channels (Left, Right, Mid, and Side) with shared gain, so the model can actually hear what sits on each side and what disappears in mono.
+1. **Astra hears in mono.** Even if you upload a stereo WAV, GPT-6.3 Astra sums stereo to mono downstream. Audio Lens splits stereo files into aligned, separate mono channels (Left, Right, Mid, and Side) with shared gain, so the model can actually hear what sits on each side and what disappears in mono.
 2. **Astra's hearing drops off sharply around 12-13 kHz.** In blind tone and pulse probes on the Codex route, Astra detected 13 kHz pulses but missed 14-22 kHz material at normal speed. Audio Lens can shift or slow upper-band audio down into the model's clearest hearing range (`high_shift`, `high_band`, `focus`, `half_speed`) and attaches the exact time and frequency math so the model reports original timestamps and Hz. It also uses a longer FFmpeg resampling filter (`filter_size=256`, `cutoff=0.99`) so 44.1 kHz sources do not create false high-frequency mirror tones when converted to 48 kHz.
 3. **Hermes compresses or rejects larger files and non-WAV formats.** Hermes 1.0.4 converts FLAC, AIFF, ALAC, MP3, AAC, Ogg, Opus, and any WAV over 36 MiB (about two minutes of 24-bit/48 kHz stereo) into a compressed 24 kHz mono MP3 preview. Hermes Desktop also blocks attachments over 64 MiB, and attaching a file sends the whole recording up front before any tool runs. Audio Lens reads your original local file directly by path, slices uncompressed 48 kHz PCM16 excerpts, steps through long recordings automatically in consecutive windows, and compares up to four aligned takes in one call without manual splitting or format conversion.
 
@@ -49,12 +45,15 @@ Give Hermes absolute paths on the machine running the gateway:
 - "Listen to `/path/to/field.wav` between 12 and 18 seconds. Compare left and right, then slow it down to check the timing of the clicks."
 - "Listen through `/path/to/song.flac` from start to finish in automatic windows and flag where the stereo image narrows."
 
+You can also directly attach a file, but files that are too large will stop the turn on Hermes Desktop. Some clients that allow configurable attachment sizes (I tested Conduit) will allow you to directly attach large files.
+
 ## Requirements
 
-- **OS:** macOS
-- **Host:** Hermes Agent 1.0.4 (`3158e0779add50282a6fa69e16e4eb2a26a9a623`), interactive local chat (Hermes Desktop or a direct signed-in gateway client)
-- **Model:** `gpt-6.3-astra` or `gpt-6.3-astra-900k` on the primary OpenAI Codex route, with `agent.audio_input_mode` set to `auto` (`text` strips tool audio too)
+- **Host:** Hermes Agent, interactive local chat (Hermes Desktop or a direct signed-in gateway client)
+- **Model:** `gpt-6.3-astra` or `gpt-6.3-astra-900k` on the primary OpenAI Codex route, with `agent.audio_input_mode` set to `auto` (`text` strips tool audio too).
 - **Dependencies:** NumPy importable in the Hermes Python environment, and FFmpeg with `fd` input protocol support (`ffmpeg -protocols`)
+
+Tested with Hermes Agent 1.0.4 (`3158e0779add50282a6fa69e16e4eb2a26a9a623`) on macOS. It uses standard POSIX file checks and FFmpeg `fd` input, so it should work on Linux too (untested), but it will not work on Windows without rewriting the file-handling layer.
 
 Confirmation prompts and active-turn checks rely on Hermes 1.0.4 internals. Re-test after upgrading Hermes. Other models, providers, headless jobs, and relayed dashboard sessions are not supported.
 
@@ -89,6 +88,6 @@ To disable it later, run `hermes plugins disable audio_lens`, restart the gatewa
 - Unit tests (needs NumPy, PyYAML, and FFmpeg): `python -B -m unittest discover -s tests`
 - Offline Hermes 1.0.4 integration trial (no network or provider calls): see the isolated invocation at the top of `integration/native104_trial.py`.
 
-## Rights
+## License
 
-All rights reserved. This public source snapshot does not grant an additional license for reuse, modification or redistribution.
+MIT License. See [LICENSE](LICENSE).
