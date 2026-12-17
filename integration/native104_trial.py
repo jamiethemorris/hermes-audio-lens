@@ -631,6 +631,33 @@ def main(core):
     state.payload, state.responder = desktop_input, desktop
     adapter.policies["offline"] = policy
     heard("desktop_reuse_again", duration=0.12)
+    # Desktop's shared host-scoped local socket keeps the primary profile_id on
+    # peer.auth_identity when routing to a sibling profile; actor.profile_id is
+    # bound to the sibling authority. Profile-scoped or blank-profile sockets
+    # from another profile must still be refused.
+    leave(desktop)
+    sibling_auth = dict(identity, profile_id="/primary-profile", profile_scope="host")
+    sibling_transport = Viewer(sibling_auth, desktop=True)
+    sibling_desktop = AuthorityConnection(
+        authority, sibling_transport, dict(sibling_auth, profile_id=authority.profile_id), operator=True)
+    live.viewer_revision += 1
+    live.subscribers[sibling_desktop.actor.transport_id] = sibling_desktop.actor
+    assert stream.fanout.attach(sibling_transport)
+    state.turn, state.responder = "sibling_desktop_host_scope", sibling_desktop
+    heard("sibling_desktop_host_scope", duration=0.1)
+    for bad_case, bad_auth in (
+        ("sibling_desktop_profile_scope", dict(sibling_auth, profile_scope="profile")),
+        ("sibling_desktop_no_scope", {k: v for k, v in sibling_auth.items() if k != "profile_scope"}),
+        ("sibling_desktop_empty_profile", dict(sibling_auth, profile_id="")),
+        ("sibling_desktop_wrong_instance", dict(sibling_auth, instance_id="other-instance")),
+    ):
+        sibling_transport.auth_identity = bad_auth
+        state.turn = bad_case
+        refused(bad_case, duration=0.1)
+    sibling_transport.auth_identity = sibling_auth.copy()
+    leave(sibling_desktop)
+    desktop = state.responder = join(identity, desktop=True)
+    actor, peer = desktop.actor, desktop.transport
     print("Verified owner sharing, mixed-viewer refusals, nonbatch clarify/response, denial, once and revocation")
 
     for case, extra in (

@@ -51,8 +51,13 @@ def _interactive_peer(peer, actor, authority, owner):
     if auth["provider"] == "local":
         # Stock relays erase the distinction between sign-ins and deployment
         # tokens. Reject even if the relayed client declares itself Desktop.
+        # Desktop's shared local socket uses a host-scoped bootstrap grant whose
+        # auth profile_id stays on the primary profile when talking to a sibling.
+        profile_ok = (auth.get("profile_id") == authority.profile_id
+                      or (auth.get("profile_scope") == "host"
+                          and isinstance(auth.get("profile_id"), str) and bool(auth.get("profile_id"))))
         return (auth.get("native_bootstrap") is True and auth["user_id"] == owner
-                and auth.get("profile_id") == authority.profile_id and auth.get("instance_id") == authority.instance_id
+                and profile_ok and auth.get("instance_id") == authority.instance_id
                 and auth.get("capabilities") == interactive
                 and "relayed_login" not in auth and local_desktop_client(auth, peer.desktop_local))
     # Direct dashboard logins are host-scoped. Honor any additional profile
