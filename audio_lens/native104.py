@@ -143,17 +143,29 @@ def _reserve(state, scope, admission, config):
         return state.epoch, remaining
 
 
-def _prior_grants(state, files):
+def _in_allowed_folder(path, allowed_folders):
+    for folder in allowed_folders:
+        root = Path(folder)
+        if path.parent == root or root in path.parents:
+            return True
+    return False
+
+
+def _prior_grants(state, files, allowed_folders):
     with state.lock:
-        previous = {}
+        covered = set()
+        digests = {}
         for path, stamp in files.items():
             if path in state.grants:
                 saved, digest = state.grants[path]
                 if saved == stamp:
-                    previous[path] = digest
-                else:
-                    del state.grants[path]
-        return previous
+                    covered.add(path)
+                    digests[path] = digest
+                    continue
+                del state.grants[path]
+            if path.parent in state.folder_grants or _in_allowed_folder(path, allowed_folders):
+                covered.add(path)
+        return covered, digests
 
 
 def _listen(ctx, args, session_id, origin, bound):
@@ -173,17 +185,18 @@ def _listen(ctx, args, session_id, origin, bound):
     files = {path: _metadata(path) for path in paths}
     if len({stamp[:2] for stamp in files.values()}) != len(files):
         raise Refused("Use distinct sources.")
-    previous = {} if once_only else _prior_grants(state, files)
+    every_time = once_only or config["confirm_local"]
+    covered, expected_digests = (set(), {}) if every_time else _prior_grants(state, files, config["allowed_folders"])
 
     def check():
         if (epoch != state.epoch or binding(ctx, session_id, origin) != bound or policy() != config):
             raise Refused("Listening permission, settings or context changed. Do not retry.")
 
-    reuse = False
-    if len(previous) != len(files):
+    grant = "once"
+    if len(covered) != len(files):
         check()
         try:
-            reuse = confirm(agent, files, options, once_only or config["confirm_local"])
+            grant = confirm(agent, files, options, every_time)
         except Exception:
             with state.lock:
                 state.denied = True
@@ -197,7 +210,7 @@ def _listen(ctx, args, session_id, origin, bound):
             check()
             target = stack.enter_context(tempfile.TemporaryFile())
             digest = _snapshot(path, stamp, target, check)
-            if path in previous and digest != previous[path]:
+            if path in expected_digests and digest != expected_digests[path]:
                 with state.lock:
                     state.grants.pop(path, None)
                 raise Refused("Recording changed. Request fresh approval.")
@@ -223,8 +236,11 @@ def _listen(ctx, args, session_id, origin, bound):
             note = f" Turn budget left: {calls} call(s), {seconds:.9g} aggregate seconds."
             payload["content"][-2]["text"] += note
             payload["text_summary"] += note
-        if reuse:
+        if grant == "files":
             state.grants.update(verified)
+        elif grant == "folders":
+            state.grants.update(verified)
+            state.folder_grants.update(path.parent for path in files)
         return payload
 
 

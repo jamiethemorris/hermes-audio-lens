@@ -13,7 +13,7 @@ DEFAULTS = dict(
     cache_mib=10240, cache_hours=24, defer_large=True, auto_cleanup=True,
     warn_budget=True, high_low_hz=12000, high_high_hz=22500, shift_hz=11500,
     focus_center_hz=3000, focus_width_hz=2000,
-    reset_generation=1, confirm_local=False,
+    reset_generation=1, confirm_local=False, allowed_folders=[],
 )
 
 
@@ -67,14 +67,27 @@ class SettingsTests(unittest.TestCase):
 
     def test_rejects_invalid_types_without_echoing_values(self):
         for key, default in DEFAULTS.items():
-            wrong = 1 if type(default) is bool else True
-            for value in (wrong, None, float(default), str(default), [], {}, "private"):
+            if type(default) is list:
+                bad_values = (None, True, 1, 1.0, {}, "private", [1], ["relative"], ["/"],
+                              ["/a/../b"], ["/etc/audio"], ["/Users/x/.ssh/audio"])
+            else:
+                wrong = 1 if type(default) is bool else True
+                bad_values = (wrong, None, float(default), str(default), [], {}, "private")
+            for value in bad_values:
                 with self.subTest(key=key, value=value):
                     with self.assertRaisesRegex(ValueError, key) as err:
                         self.read({key: value})
                     self.assertNotIn("private", str(err.exception))
         with self.assertRaisesRegex(ValueError, "settings"):
             self.read([])
+
+    def test_allowed_folders_normalizes_and_copies(self):
+        saved = ["/Users/test/Renders/", "/tmp/mixes"]
+        loaded = self.read({"allowed_folders": saved})
+        self.assertEqual(loaded["allowed_folders"], ["/Users/test/Renders", "/tmp/mixes"])
+        loaded["allowed_folders"].append("/other")
+        self.assertEqual(self.read({"allowed_folders": saved})["allowed_folders"],
+                         ["/Users/test/Renders", "/tmp/mixes"])
 
     def test_limits_apply_independently(self):
         limits = dict(attachment_mib=256, request_seconds=700, excerpt_seconds=700,

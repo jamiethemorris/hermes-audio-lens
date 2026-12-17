@@ -18,11 +18,13 @@ class _Memory:
         self.epoch = 0
         self.scope = self.turn = None
         self.grants = {}
+        self.folder_grants = set()
         self.calls = self.frames = 0
         self.denied = False
 
     def clear(self):
         self.grants.clear()
+        self.folder_grants.clear()
         self.epoch += 1
 
 
@@ -220,7 +222,10 @@ def confirm(agent, files, options, every_time):
     nonce = secrets.token_hex(8)
     once = "Allow once " + nonce
     reuse = "Allow for this conversation " + nonce
-    choices = ["Deny", once] if every_time else ["Deny", once, reuse]
+    folders = list(dict.fromkeys(str(path.parent) for path in files))
+    folder_label = "Allow folder for this conversation " if len(folders) == 1 else "Allow folders for this conversation "
+    folder_reuse = folder_label + nonce
+    choices = ["Deny", once] if every_time else ["Deny", once, reuse, folder_reuse]
     duration = options["duration"] if options["duration"] is not None else "automatic (may include entire file)"
     sources = "\n".join(f"{json.dumps(str(path), ensure_ascii=False)} ({stamp[2]} bytes)" for path, stamp in files.items())
     question = (f"Read and verify these full files locally and send audio to {agent.model} via {agent.provider}? "
@@ -229,11 +234,15 @@ def confirm(agent, files, options, every_time):
                 f"Start {options['start']}s; duration in seconds: {duration}; {options['view']}, {options['mode']} "
                 f"{options['focus'] or ''}.\n")
     if not every_time:
-        question += ("Conversation approval covers any excerpt or transform of these unchanged files, "
-                     "not folders, across authenticated owner clients.\n")
+        folder_list = ", ".join(json.dumps(folder, ensure_ascii=False) for folder in folders)
+        question += ("Conversation file approval covers any excerpt or transform of these unchanged files. "
+                     f"Folder approval covers audio files directly inside {folder_list} (not subfolders) "
+                     "for this conversation across authenticated owner clients.\n")
     result = ask([dict(qid="q0", question=question + sources, choices=choices, multi_select=False)])
     if result == {"outcome": "submitted", "answers": {"q0": once}}:
-        return False
+        return "once"
     if not every_time and result == {"outcome": "submitted", "answers": {"q0": reuse}}:
-        return True
+        return "files"
+    if not every_time and result == {"outcome": "submitted", "answers": {"q0": folder_reuse}}:
+        return "folders"
     raise Refused("No fresh listening approval. Do not retry.")

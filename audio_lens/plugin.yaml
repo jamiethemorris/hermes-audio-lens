@@ -76,6 +76,11 @@ config_schema:
     default: false
     label: Confirm every local listen
     description: Require fresh approval on every plugin listen. Does not control native attachments.
+  allowed_folders:
+    type: list
+    default: []
+    label: Pre-approved audio folders
+    description: Absolute folder paths whose audio files skip the approval prompt in this profile (includes subfolders). Ignored when confirm_local is enabled.
   high_low_hz:
     type: int
     default: 12000

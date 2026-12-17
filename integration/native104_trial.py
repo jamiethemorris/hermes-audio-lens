@@ -239,7 +239,7 @@ def main(core):
 
     def choose(prompt_id, q):
         assert current_form_asker() is agent.clarify_callback
-        assert q["choices"][0] == "Deny" and str(source) in q["question"]
+        assert q["choices"][0] == "Deny" and str(getattr(state, "expected_source", source)) in q["question"]
         assert all(term in q["question"] for term in ("retain", "resend", "fallback", agent.model, agent.provider))
         assert prompt_id not in cards and not reads
         cards.append(prompt_id)
@@ -268,7 +268,7 @@ def main(core):
             agent._interrupt_requested = True
         if case == "settings":
             configure(process_native_audio=False)
-        answer = q["choices"][2 if case in ("conversation", "pair") else 1]
+        answer = q["choices"][3 if case == "folder" else 2 if case in ("conversation", "pair") else 1]
         if case == "stale":
             answer = labels_seen[0]
         if case == "switch_variant":
@@ -838,6 +838,43 @@ def main(core):
         refused(case, start=15, duration=0.15, before_read=False)
         assert reads == ["source", "render"]
     print("Verified ordered pair, safe window errors, no emission after interruption, change or revocation")
+
+    # Conversation-scoped folder approval (non-recursive) + profile allowed_folders (recursive).
+    configure(reset_generation=4)
+    third = source.parent / "third.wav"
+    third.write_bytes(second.read_bytes())
+    nested_dir = source.parent / "nested"
+    nested_dir.mkdir(exist_ok=True)
+    nested = nested_dir / "nested.wav"
+    nested.write_bytes(second.read_bytes())
+    outside_dir = source.parent.parent / "outside"
+    outside_dir.mkdir(exist_ok=True)
+    outside = outside_dir / "other.wav"
+    outside.write_bytes(second.read_bytes())
+
+    state.turn, state.case = "folder_grant", "folder"
+    heard("folder_grant", prompted=True, start=0, duration=0.1, sources=[str(source)])
+    heard("folder_new_file", prompted=False, start=0, duration=0.1, sources=[str(third)])
+    third.write_bytes(source.read_bytes())
+    heard("folder_replaced_file", prompted=False, start=0, duration=0.1, sources=[str(third)])
+    state.case, state.expected_source = "once", nested
+    heard("folder_nonrecursive_sub", prompted=True, start=0, duration=0.1, sources=[str(nested)])
+    assert "revoked" in execute("forget_folder", tool="audio_lens_forget")[-1]["content"]
+    state.turn, state.expected_source = "after_forget_folder", third
+    heard("after_forget_folder", prompted=True, start=0, duration=0.1, sources=[str(third)])
+
+    configure(reset_generation=5, allowed_folders=[str(source.parent)])
+    state.turn = "allowed_folders_turn"
+    heard("allowed_folder_direct", prompted=False, start=0, duration=0.1, sources=[str(third)])
+    heard("allowed_folder_nested", prompted=False, start=0, duration=0.1, sources=[str(nested)])
+    state.case, state.expected_source = "once", outside
+    heard("allowed_folder_outside", prompted=True, start=0, duration=0.1, sources=[str(outside)])
+    configure(reset_generation=6, allowed_folders=[str(source.parent)], confirm_local=True)
+    state.turn, state.case, state.expected_source = "allowed_folders_confirm_local", "forced", third
+    heard("allowed_folder_forced", prompted=True, start=0, duration=0.1, sources=[str(third)])
+    state.expected_source = source
+    configure(reset_generation=7, allowed_folders=[], confirm_local=False)
+    print("Verified conversation folder approval (non-recursive) and profile allowed_folders")
 
     assert not blocked, blocked
     print(f"Blocked {len(ipv6_probes)} IPv6 loopback bind probe(s); no connect, DNS, sendto or submission")
