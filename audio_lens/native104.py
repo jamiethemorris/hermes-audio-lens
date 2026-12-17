@@ -127,6 +127,7 @@ def _reserve(state, scope, admission, config):
         key = (scope, config["reset_generation"])
         if key != state.scope or config["confirm_local"] or not config["process_native_audio"]:
             state.clear()
+            state.folder_grants.clear()
             state.scope = key
         if not config["process_native_audio"]:
             raise Refused("Enable native processing in Audio Lens settings first.")
@@ -253,6 +254,7 @@ def _dispatch(ctx, args, session_id, turn_origin, *, forget):
                 raise Refused("audio_lens_forget takes no arguments.")
             with state.lock:
                 state.clear()
+                state.folder_grants.clear()
             return json.dumps({"result": "Conversation grants revoked. Past history is unchanged."})
         if not state.busy.acquire(blocking=False):
             raise Refused("Listen sequentially, one batch at a time.")

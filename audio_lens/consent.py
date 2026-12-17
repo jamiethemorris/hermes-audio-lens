@@ -34,6 +34,8 @@ def memory(live):
     state = vars(live).setdefault("_audio_lens_native_v1", _Memory(live))
     if state.owner() is not live:
         raise Refused("Cannot share listening permissions with another conversation.")
+    if not hasattr(state, "folder_grants"):
+        state.folder_grants = set()
     return state
 
 
